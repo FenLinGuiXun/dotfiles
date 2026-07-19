@@ -1,0 +1,79 @@
+{
+	"layer": "top",
+	"position": "top",
+	"height": 20,
+
+	"modules-left": ["wlr/taskbar"],
+	"modules-center": ["clock"],
+	"modules-right": ["custom/input-method", "custom/studio", "custom/midi", "bluetooth", "pulseaudio", "battery"],
+
+	"wlr/taskbar": {
+		"format": "{icon}",
+		"icon-size": 20,
+		"on-click": "activate",
+		"on-click-right": "minimize",
+		"tooltip": false
+	},
+
+	"clock": {
+		"format": "{:%H:%M:%S}",
+		"interval": 1
+	},
+
+	"pulseaudio": {
+		"format": "Vol {volume}%",
+		"format-muted": "Mut {volume}%"
+	},
+
+	"custom/input-method": {
+		"exec": "~/.config/waybar/scripts/input-method.sh",
+		"return-type": "json",
+		"interval": 1,
+		"on-click": "fcitx5-remote -t",
+		"on-click-right": "fcitx5-configtool",
+		"tooltip": true
+	},
+
+	"custom/studio": {
+		"exec": "~/.config/waybar/scripts/studio-status.sh",
+		"return-type": "json",
+		"interval": 2,
+		"on-click": "~/.local/bin/studio-mode toggle",
+		"on-click-right": "ardour",
+		"tooltip": true
+	},
+
+	"custom/midi": {
+		"exec": "~/.config/waybar/scripts/midi-status.sh",
+		"return-type": "json",
+		"interval": 3,
+		"on-click": "qpwgraph",
+		"on-click-right": "sh -c 'foot -e aconnect -l'",
+		"tooltip": true
+	},
+
+	"bluetooth": {
+		"format": "BT",
+		"format-disabled": "BT",
+		"format-off": "BT",
+		"format-on": "BT",
+		"format-connected": "BT {num_connections}",
+		"tooltip-format": "Bluetooth enabled",
+		"tooltip-format-connected": "{device_enumerate}",
+		"tooltip-format-enumerate-connected": "{device_alias}",
+		"on-click": "blueman-manager",
+		"on-click-right": "bluetoothctl power off",
+		"on-click-middle": "bluetoothctl power on"
+	},
+
+	"battery": {
+		"Bat": "BAT2",
+		"interval": 60,
+		"states": {
+			"warning": 30,
+			"critical": 15
+		},
+		"format": "{capacity}% {icon}",
+		"max-length": 25
+	}
+}

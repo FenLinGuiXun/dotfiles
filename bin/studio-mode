@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+
+set -u
+
+STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}/daw-studio-mode"
+STATE_FILE="$STATE_DIR/enabled"
+PID_FILE="$STATE_DIR/inhibit.pid"
+
+mkdir -p "$STATE_DIR"
+
+studio_on() {
+    if [[ -f "$STATE_FILE" ]]; then
+        echo "Studio mode is already enabled."
+        return
+    fi
+
+    systemd-inhibit \
+        --what=sleep:idle \
+        --who="DAW Studio Mode" \
+        --why="Audio recording session" \
+        --mode=block \
+        sleep infinity &
+
+    echo "$!" > "$PID_FILE"
+    touch "$STATE_FILE"
+
+    if ! pgrep -x qpwgraph >/dev/null 2>&1; then
+        qpwgraph >/tmp/qpwgraph.log 2>&1 &
+    fi
+
+    if command -v notify-send >/dev/null 2>&1; then
+        notify-send "Studio mode" "Sleep prevention enabled."
+    fi
+
+    echo "STUDIO"
+}
+
+studio_off() {
+    if [[ -f "$PID_FILE" ]]; then
+        inhibit_pid="$(cat "$PID_FILE")"
+
+        if [[ "$inhibit_pid" =~ ^[0-9]+$ ]]; then
+            kill "$inhibit_pid" 2>/dev/null || true
+        fi
+
+        rm -f "$PID_FILE"
+    fi
+
+    rm -f "$STATE_FILE"
+
+    if command -v notify-send >/dev/null 2>&1; then
+        notify-send "Normal mode" "Normal sleep behavior restored."
+    fi
+
+    echo "NORMAL"
+}
+
+studio_status() {
+    if [[ -f "$STATE_FILE" ]]; then
+        echo "STUDIO"
+    else
+        echo "NORMAL"
+    fi
+}
+
+case "${1:-toggle}" in
+    on)
+        studio_on
+        ;;
+    off)
+        studio_off
+        ;;
+    toggle)
+        if [[ -f "$STATE_FILE" ]]; then
+            studio_off
+        else
+            studio_on
+        fi
+        ;;
+    status)
+        studio_status
+        ;;
+    *)
+        echo "Usage: studio-mode {on|off|toggle|status}" >&2
+        exit 2
+        ;;
+esac

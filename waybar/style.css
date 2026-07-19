@@ -1,0 +1,145 @@
+* {
+    font-family: sans-serif;
+    font-size: 13px;
+    color: #ffffff;
+
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    text-shadow: none;
+}
+
+window#waybar {
+    background-color: rgba(20, 20, 20, 0.96);
+    color: #ffffff;
+}
+
+/* Open applications */
+#taskbar button {
+    padding: 0 6px;
+    margin: 0;
+    color: #444444;
+    background: transparent;
+}
+
+#taskbar button:hover {
+    background-color: #5f187d;
+}
+
+#taskbar button.active {
+    background-color: #523b5c;
+}
+
+/* Center clock */
+#clock {
+    padding: 0 10px;
+    color: #ffffff;
+    background: transparent;
+}
+
+/* Right-side modules */
+#custom-studio,
+#custom-midi,
+#pulseaudio,
+#battery {
+    min-width: 80px;
+    margin:  0 0 0 1px;
+    color: #ffffff;
+    background-color: #303030;
+}
+
+#battery {
+    min-width: 40px;
+}
+
+#custom-input-method {
+    color: #ffffff;
+    background-color: #303030;
+    padding: 0 8px;
+    margin: 0 0 0 1px;
+    min-width: 28px;
+
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    text-shadow: none;
+}
+
+#custom-input-method.english {
+    background-color: #303030;
+}
+
+#custom-input-method.chinese {
+    background-color: #285478;
+}
+
+#custom-input-method.japanese {
+    background-color: #5b3f72;
+}
+
+#custom-input-method.korean {
+    background-color: #376443;
+}
+
+#custom-input-method.inactive {
+    background-color: #555555;
+}
+
+
+
+/* Studio status */
+#custom-studio.active {
+    background-color: #558055;
+}
+
+#custom-studio.inactive {
+    background-color: #303030;
+}
+
+/* MIDI status */
+#custom-midi.connected {
+    background-color: #545478;
+}
+
+#custom-midi.off {
+    background-color: #303030;
+}
+
+/* Audio */
+#bluetooth {
+    color: #ffffff;
+    background-color: #303030;
+    padding: 0 9px;
+    margin: 0 0 0 1px;
+}
+
+#bluetooth.connected {
+    background-color: #555580;
+}
+
+#bluetooth.disabled,
+#bluetooth.off {
+    background-color: #555555;
+}
+
+#pulseaudio.muted {
+    background-color: #805555;
+}
+
+/* Battery states */
+#battery.charging,
+#battery.plugged {
+    background-color: #558055;
+}
+
+#battery.warning:not(.charging) {
+    background-color: #555555;
+}
+
+#battery.critical:not(.charging) {
+    background-color: #805555;
+}
+
+#battery.full {
+    background-color: #303030;
+}
