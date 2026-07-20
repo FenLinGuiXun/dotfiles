@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 
-state_dir="${XDG_RUNTIME_DIR:-/tmp}/daw-studio-mode"
+state_file="${XDG_RUNTIME_DIR:-/tmp}/studio-mode/enabled"
 
-if [[ -f "$state_dir/enabled" ]]; then
-    printf '%s\n' '{"text":"STUDIO","class":"active","tooltip":"Studio mode enabled\nClick to return to normal mode"}'
+if [[ -f "$state_file" ]]; then
+    printf '%s\n' \
+        '{"text":"STUDIO","class":"active","tooltip":"Studio mode active\nBluetooth disabled\nUMC1820 preferred\nSleep blocked"}'
 else
-    printf '%s\n' '{"text":"NORMAL","class":"inactive","tooltip":"Click to enable studio mode"}'
+    printf '%s\n' \
+        '{"text":"NORMAL","class":"inactive","tooltip":"Studio mode inactive"}'
 fi

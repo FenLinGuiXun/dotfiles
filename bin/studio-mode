@@ -2,61 +2,198 @@
 
 set -u
 
-STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}/daw-studio-mode"
-STATE_FILE="$STATE_DIR/enabled"
-PID_FILE="$STATE_DIR/inhibit.pid"
+state_dir="${XDG_RUNTIME_DIR:-/tmp}/studio-mode"
 
-mkdir -p "$STATE_DIR"
+enabled_file="$state_dir/enabled"
+inhibit_pid_file="$state_dir/inhibit.pid"
+power_profile_file="$state_dir/previous-power-profile"
+bluetooth_state_file="$state_dir/bluetooth-was-powered"
 
-studio_on() {
-    if [[ -f "$STATE_FILE" ]]; then
-        echo "Studio mode is already enabled."
+mkdir -p "$state_dir"
+
+notify() {
+    if command -v notify-send >/dev/null 2>&1; then
+        notify-send "$1" "$2"
+    fi
+}
+
+studio_is_enabled() {
+    [[ -f "$enabled_file" ]]
+}
+
+find_audio_id() {
+    local section="$1"
+    local pattern="$2"
+
+    wpctl status 2>/dev/null |
+        awk -v wanted_section="$section" -v pattern="$pattern" '
+            $0 ~ wanted_section ":" {
+                inside=1
+                next
+            }
+
+            inside && /^[[:space:]]*[A-Za-z][A-Za-z -]*:/ {
+                exit
+            }
+
+            inside && tolower($0) ~ tolower(pattern) {
+                if (match($0, /[0-9]+\./)) {
+                    print substr($0, RSTART, RLENGTH - 1)
+                    exit
+                }
+            }
+        '
+}
+
+save_power_profile() {
+    if command -v powerprofilesctl >/dev/null 2>&1; then
+        powerprofilesctl get > "$power_profile_file" 2>/dev/null || true
+    fi
+}
+
+enable_performance_profile() {
+    if ! command -v powerprofilesctl >/dev/null 2>&1; then
         return
     fi
 
+    if powerprofilesctl list 2>/dev/null | grep -q 'performance:'; then
+        powerprofilesctl set performance 2>/dev/null || true
+    fi
+}
+
+restore_power_profile() {
+    if [[ -s "$power_profile_file" ]] &&
+       command -v powerprofilesctl >/dev/null 2>&1; then
+        powerprofilesctl set "$(<"$power_profile_file")" 2>/dev/null || true
+    fi
+
+    rm -f "$power_profile_file"
+}
+
+disable_bluetooth() {
+    if ! command -v bluetoothctl >/dev/null 2>&1; then
+        return
+    fi
+
+    if bluetoothctl show 2>/dev/null | grep -q 'Powered: yes'; then
+        printf 'yes\n' > "$bluetooth_state_file"
+        bluetoothctl power off >/dev/null 2>&1 || true
+    else
+        printf 'no\n' > "$bluetooth_state_file"
+    fi
+}
+
+restore_bluetooth() {
+    if [[ -f "$bluetooth_state_file" ]] &&
+       [[ "$(<"$bluetooth_state_file")" == "yes" ]]; then
+        bluetoothctl power on >/dev/null 2>&1 || true
+    fi
+
+    rm -f "$bluetooth_state_file"
+}
+
+start_inhibitor() {
+    if [[ -f "$inhibit_pid_file" ]]; then
+        local existing_pid
+        existing_pid="$(<"$inhibit_pid_file")"
+
+        if kill -0 "$existing_pid" 2>/dev/null; then
+            return
+        fi
+    fi
+
     systemd-inhibit \
-        --what=sleep:idle \
-        --who="DAW Studio Mode" \
-        --why="Audio recording session" \
+        --what=sleep:idle:handle-lid-switch \
+        --who="Studio Mode" \
+        --why="Audio session active" \
         --mode=block \
         sleep infinity &
 
-    echo "$!" > "$PID_FILE"
-    touch "$STATE_FILE"
+    echo "$!" > "$inhibit_pid_file"
+}
 
-    if ! pgrep -x qpwgraph >/dev/null 2>&1; then
-        qpwgraph >/tmp/qpwgraph.log 2>&1 &
+stop_inhibitor() {
+    if [[ ! -f "$inhibit_pid_file" ]]; then
+        return
     fi
 
-    if command -v notify-send >/dev/null 2>&1; then
-        notify-send "Studio mode" "Sleep prevention enabled."
+    local inhibitor_pid
+    inhibitor_pid="$(<"$inhibit_pid_file")"
+
+    kill "$inhibitor_pid" 2>/dev/null || true
+    rm -f "$inhibit_pid_file"
+}
+
+configure_studio_audio() {
+    if ! command -v wpctl >/dev/null 2>&1; then
+        return
     fi
+
+    local umc_sink
+    local umc_source
+    local builtin_sink
+
+    umc_sink="$(find_audio_id "Sinks" "UMC1820")"
+    umc_source="$(find_audio_id "Sources" "UMC1820")"
+    builtin_sink="$(find_audio_id "Sinks" "Built-in Audio")"
+
+    if [[ -n "$builtin_sink" ]]; then
+        wpctl set-volume "$builtin_sink" 0
+        wpctl set-mute "$builtin_sink" 1
+    fi
+
+    if [[ -n "$umc_sink" ]]; then
+        wpctl set-default "$umc_sink"
+        wpctl set-mute "$umc_sink" 0
+    fi
+
+    if [[ -n "$umc_source" ]]; then
+        wpctl set-default "$umc_source"
+    fi
+}
+
+enable_studio() {
+    if studio_is_enabled; then
+        echo "STUDIO"
+        return
+    fi
+
+    save_power_profile
+    enable_performance_profile
+    disable_bluetooth
+    start_inhibitor
+    configure_studio_audio
+
+    touch "$enabled_file"
+
+    notify \
+        "Studio mode enabled" \
+        "Bluetooth disabled, UMC1820 selected, and sleep blocked."
 
     echo "STUDIO"
 }
 
-studio_off() {
-    if [[ -f "$PID_FILE" ]]; then
-        inhibit_pid="$(cat "$PID_FILE")"
-
-        if [[ "$inhibit_pid" =~ ^[0-9]+$ ]]; then
-            kill "$inhibit_pid" 2>/dev/null || true
-        fi
-
-        rm -f "$PID_FILE"
+disable_studio() {
+    if ! studio_is_enabled; then
+        echo "NORMAL"
+        return
     fi
 
-    rm -f "$STATE_FILE"
+    stop_inhibitor
+    restore_power_profile
+    restore_bluetooth
 
-    if command -v notify-send >/dev/null 2>&1; then
-        notify-send "Normal mode" "Normal sleep behavior restored."
-    fi
+    rm -f "$enabled_file"
+
+    notify \
+        "Studio mode disabled" \
+        "Normal power and Bluetooth settings restored."
 
     echo "NORMAL"
 }
 
-studio_status() {
-    if [[ -f "$STATE_FILE" ]]; then
+show_status() {
+    if studio_is_enabled; then
         echo "STUDIO"
     else
         echo "NORMAL"
@@ -65,21 +202,25 @@ studio_status() {
 
 case "${1:-toggle}" in
     on)
-        studio_on
+        enable_studio
         ;;
+
     off)
-        studio_off
+        disable_studio
         ;;
+
     toggle)
-        if [[ -f "$STATE_FILE" ]]; then
-            studio_off
+        if studio_is_enabled; then
+            disable_studio
         else
-            studio_on
+            enable_studio
         fi
         ;;
+
     status)
-        studio_status
+        show_status
         ;;
+
     *)
         echo "Usage: studio-mode {on|off|toggle|status}" >&2
         exit 2
